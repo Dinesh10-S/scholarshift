@@ -13,6 +13,16 @@ import AnalysisRecord from '../models/AnalysisRecord.js';
 
 const router = Router();
 
+function positiveIntegerEnv(name, fallback) {
+  const value = Number(process.env[name] || fallback);
+
+  if (!Number.isSafeInteger(value) || value < 1) {
+    throw new Error(`${name} must be a positive integer.`);
+  }
+
+  return value;
+}
+
 // All analysis routes require an authenticated student.
 router.use(requireAuth);
 
@@ -44,25 +54,35 @@ router.get('/history', async (req, res) => {
 // PDF UPLOAD CONFIGURATION
 // ==========================================
 
-const upload = multer({
-  storage: multer.memoryStorage(),
+let upload;
 
-  limits: {
-    fileSize: 10 * 1024 * 1024,
-    files: 2
-  },
+function getUploadMiddleware() {
+  if (!upload) {
+    const maxPdfMb = positiveIntegerEnv('MAX_PDF_MB', 10);
 
-  fileFilter: (_req, file, callback) => {
-    const accepted =
-      file.mimetype === 'application/pdf' ||
-      file.originalname.toLowerCase().endsWith('.pdf');
+    upload = multer({
+      storage: multer.memoryStorage(),
 
-    callback(
-      accepted ? null : new Error('Only PDF files are accepted.'),
-      accepted
-    );
+      limits: {
+        fileSize: maxPdfMb * 1024 * 1024,
+        files: 2
+      },
+
+      fileFilter: (_req, file, callback) => {
+        const accepted =
+          file.mimetype === 'application/pdf' ||
+          file.originalname.toLowerCase().endsWith('.pdf');
+
+        callback(
+          accepted ? null : new Error('Only PDF files are accepted.'),
+          accepted
+        );
+      }
+    });
   }
-});
+
+  return upload;
+}
 
 // ==========================================
 // STUDENT PROFILE VALIDATION
@@ -261,7 +281,7 @@ function normalizeAiResult(result) {
 
 router.post('/', (req, res) => {
 
-  upload.fields([
+  getUploadMiddleware().fields([
     { name: 'previousPdf', maxCount: 1 },
     { name: 'updatedPdf', maxCount: 1 }
   ])(req, res, async (uploadError) => {
@@ -332,18 +352,15 @@ router.post('/', (req, res) => {
         extractPdfPages(updatedFile.buffer)
       ]);
 
-      const maxPages = Math.max(
-        1,
-        Number(process.env.MAX_PDF_PAGES || 30)
-      );
+      const maxPdfPages = positiveIntegerEnv('MAX_PDF_PAGES', 30);
 
       if (
-        previous.pageCount > maxPages ||
-        updated.pageCount > maxPages
+        previous.pageCount > maxPdfPages ||
+        updated.pageCount > maxPdfPages
       ) {
         return res.status(413).json({
           message:
-            `Each notification must contain ${maxPages} pages or fewer in this prototype.`
+            `Each notification must contain ${maxPdfPages} pages or fewer in this prototype.`
         });
       }
 

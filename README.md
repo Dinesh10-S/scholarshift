@@ -56,9 +56,15 @@ Edit `server/.env`:
 ```env
 PORT=5000
 CLIENT_URL=http://localhost:5173
+MONGODB_URI=your_mongodb_connection_string
+MONGODB_DB_NAME=scholarshift
 ADAPTION_API_KEY=your_adaption_api_key
 ADAPTION_MODEL=qwen3.5-397b
+MAX_PDF_MB=10
+MAX_PDF_PAGES=30
 ```
+
+When `MONGODB_URI` is configured, the backend exits if it cannot connect instead of silently switching to a temporary in-memory database. In development, the in-memory database is used only when no MongoDB URI is configured.
 
 If `ADAPTION_API_KEY` is empty, real uploaded PDFs are still processed using the limited local rule-extraction fallback. The report will clearly state that semantic AI comparison was not run.
 

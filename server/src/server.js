@@ -3,6 +3,7 @@ import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import mongoose from 'mongoose';
+import { MongoMemoryServer } from 'mongodb-memory-server';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -76,21 +77,36 @@ app.use((err, req, res, next) => {
 // Start server after MongoDB connection
 async function startServer() {
   try {
-    const mongoUri = process.env.MONGODB_URI;
-
-    if (!mongoUri) {
-      throw new Error('MONGODB_URI is missing in server/.env');
-    }
-
     if (!process.env.JWT_SECRET) {
       throw new Error('JWT_SECRET is missing in server/.env');
     }
 
-    await mongoose.connect(mongoUri, {
-      dbName: databaseName,
-      serverSelectionTimeoutMS: 10000,
-      maxPoolSize: 10
-    });
+    let mongoUri = process.env.MONGODB_URI;
+
+    if (mongoUri) {
+      await mongoose.connect(mongoUri, {
+        dbName: databaseName,
+        serverSelectionTimeoutMS: 10000,
+        maxPoolSize: 10
+      });
+    } else if (process.env.NODE_ENV === 'production') {
+      throw new Error('MONGODB_URI is missing in server/.env');
+    } else {
+      console.warn(
+        'MONGODB_URI is missing. Starting an in-memory development database.'
+      );
+
+      const memoryServer = await MongoMemoryServer.create({
+        instance: { dbName: databaseName },
+        binary: { version: '7.0.24' },
+        timeoutMS: 60000
+      });
+      mongoUri = memoryServer.getUri();
+      await mongoose.connect(mongoUri, {
+        dbName: databaseName,
+        maxPoolSize: 10
+      });
+    }
 
     console.log(
       'ScholarShift MongoDB connected to:',

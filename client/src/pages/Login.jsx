@@ -31,7 +31,9 @@ export default function Login() {
     } catch (err) {
       setError(
         err.response?.data?.message ||
-        'Unable to sign in. Check your account and database.'
+        (err.request
+          ? 'Could not reach the ScholarShift API. Check the connection and API URL, then restart the frontend if its environment settings changed.'
+          : 'Unable to sign in. Please try again.')
       );
     } finally {
       setBusy(false);
