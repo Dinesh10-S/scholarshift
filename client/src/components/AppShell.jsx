@@ -1,4 +1,6 @@
-import { Bell, CircleHelp, LogOut } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+
+import { Bell, CircleHelp, LogOut, Menu } from 'lucide-react';
 
 import { Link, useNavigate } from 'react-router-dom';
 
@@ -14,6 +16,96 @@ export default function AppShell({
   const { user, signOut } = useAuth();
 
   const navigate = useNavigate();
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const menuButtonRef = useRef(null);
+  const sidebarRef = useRef(null);
+  const closeButtonRef = useRef(null);
+
+  function closeMobileMenu() {
+    setMobileMenuOpen(false);
+    menuButtonRef.current?.focus();
+  }
+
+  useEffect(() => {
+    if (!mobileMenuOpen) {
+      return undefined;
+    }
+
+    const mobileBreakpoint = window.matchMedia('(max-width: 760px)');
+
+    if (!mobileBreakpoint.matches) {
+      setMobileMenuOpen(false);
+      return undefined;
+    }
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const focusFrame = window.requestAnimationFrame(() => {
+      closeButtonRef.current?.focus();
+    });
+
+    function handleKeyDown(event) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeMobileMenu();
+        return;
+      }
+
+      if (event.key !== 'Tab') {
+        return;
+      }
+
+      const focusableElements = Array.from(
+        sidebarRef.current?.querySelectorAll(
+          'a[href], button:not([disabled])'
+        ) || []
+      ).filter(element => element.getClientRects().length > 0);
+
+      if (!focusableElements.length) {
+        return;
+      }
+
+      const firstElement = focusableElements[0];
+      const lastElement = focusableElements[focusableElements.length - 1];
+      const focusIsOutside = !sidebarRef.current?.contains(
+        document.activeElement
+      );
+
+      if (
+        event.shiftKey &&
+        (document.activeElement === firstElement || focusIsOutside)
+      ) {
+        event.preventDefault();
+        lastElement.focus();
+      } else if (
+        !event.shiftKey &&
+        (document.activeElement === lastElement || focusIsOutside)
+      ) {
+        event.preventDefault();
+        firstElement.focus();
+      }
+    }
+
+    function handleBreakpointChange(event) {
+      if (!event.matches) {
+        setMobileMenuOpen(false);
+        sidebarRef.current
+          ?.querySelector('.brand-toggle')
+          ?.focus();
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown);
+    mobileBreakpoint.addEventListener('change', handleBreakpointChange);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.cancelAnimationFrame(focusFrame);
+      window.removeEventListener('keydown', handleKeyDown);
+      mobileBreakpoint.removeEventListener('change', handleBreakpointChange);
+    };
+  }, [mobileMenuOpen]);
 
   function handleSignOut() {
     signOut();
@@ -26,11 +118,45 @@ export default function AppShell({
   return (
     <div className="app-layout">
 
-      <Sidebar/>
+      <Sidebar
+        collapsed={sidebarCollapsed}
+        onToggle={() => setSidebarCollapsed(value => !value)}
+        mobileOpen={mobileMenuOpen}
+        onClose={closeMobileMenu}
+        sidebarRef={sidebarRef}
+        closeButtonRef={closeButtonRef}
+      />
 
-      <main className="main-area">
+      {mobileMenuOpen && (
+        <button
+          type="button"
+          className="sidebar-backdrop"
+          aria-label="Close navigation menu"
+          onClick={closeMobileMenu}
+        />
+      )}
+
+      <main
+        className={`main-area ${sidebarCollapsed ? 'sidebar-collapsed-main' : ''}`}
+      >
 
         <header className="topbar">
+
+          <button
+            ref={menuButtonRef}
+            type="button"
+            className="menu-toggle"
+            aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-expanded={mobileMenuOpen}
+            aria-controls="primary-sidebar"
+            onClick={() => (
+              mobileMenuOpen
+                ? closeMobileMenu()
+                : setMobileMenuOpen(true)
+            )}
+          >
+            <Menu size={19}/>
+          </button>
 
           <div className="mobile-brand">
             ScholarShift

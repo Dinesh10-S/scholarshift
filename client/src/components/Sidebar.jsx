@@ -12,7 +12,8 @@ import {
   BookmarkCheck,
   Activity,
   Bell,
-  ClipboardCheck
+  ClipboardCheck,
+  X
 } from 'lucide-react';
 
 const links = [
@@ -26,9 +27,27 @@ const links = [
   { to: '/checklist', label: 'Document checklist', icon: ClipboardCheck }
 ];
 
-export default function Sidebar({ collapsed, onToggle }) {
+export default function Sidebar({
+  collapsed,
+  onToggle,
+  mobileOpen,
+  onClose,
+  sidebarRef,
+  closeButtonRef
+}) {
+  function closeAfterMobileNavigation() {
+    if (window.matchMedia('(max-width: 760px)').matches) {
+      onClose?.();
+    }
+  }
+
   return (
-    <aside className={`sidebar ${collapsed ? 'is-collapsed' : ''}`}>
+    <aside
+      id="primary-sidebar"
+      ref={sidebarRef}
+      className={`sidebar ${collapsed ? 'is-collapsed' : ''} ${mobileOpen ? 'is-mobile-open' : ''}`}
+      aria-label="Primary navigation"
+    >
 
       <div className="brand">
 
@@ -39,22 +58,37 @@ export default function Sidebar({ collapsed, onToggle }) {
           title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}
           aria-expanded={!collapsed}
+          aria-controls="primary-sidebar"
         >
           <span className="brand-mark">
             <BookOpenCheck size={21} />
           </span>
         </button>
 
-        <NavLink to="/" className="brand-copy">
+        <NavLink
+          to="/"
+          className="brand-copy"
+          onClick={closeAfterMobileNavigation}
+        >
           <strong>ScholarShift</strong>
           <small>POLICY INTELLIGENCE</small>
         </NavLink>
+
+        <button
+          ref={closeButtonRef}
+          type="button"
+          className="sidebar-close"
+          aria-label="Close navigation menu"
+          onClick={onClose}
+        >
+          <X size={19}/>
+        </button>
 
       </div>
 
       <div className="workspace-label">WORKSPACE</div>
 
-      <nav className="side-nav">
+      <nav id="primary-sidebar-nav" className="side-nav" aria-label="Workspace">
 
         {links.map(({ to, label, icon: Icon }) => (
           <NavLink
@@ -64,6 +98,7 @@ export default function Sidebar({ collapsed, onToggle }) {
             className={({ isActive }) =>
               `nav-link ${isActive ? 'active' : ''}`
             }
+            onClick={closeAfterMobileNavigation}
           >
             <Icon size={18} strokeWidth={1.8} />
             <span>{label}</span>
